@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/StrykerOutput/
+.git/
+.vs/
+.idea/
+tests/
+docs/
+*.md

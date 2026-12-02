@@ -1,0 +1,66 @@
+# Local demo: PostgreSQL, the API and the worker.
+#
+#   export POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 16) APP_DB_PASSWORD=$(openssl rand -hex 16)
+#   docker compose up --build        (or: podman compose up --build)
+#
+# API and Swagger UI: http://localhost:8080/swagger (set API_PORT to use another host port).
+#
+# Runs in Development on purpose: it enables the dev token endpoint, the Swagger UI and migrations on startup.
+# No password has a default: both are required, so none is ever committed to the repository.
+# - POSTGRES_ADMIN_PASSWORD: the database server's bootstrap superuser, used only to initialise it.
+# - APP_DB_PASSWORD: the application's own login (no superuser), created by docker/postgres/init.
+# The database port is not published on the host; only the API and the worker reach it, on the compose network.
+name: order-management
+
+x-database: &database
+  ConnectionStrings__OrderManagement: Host=postgres;Database=order_management;Username=order_management_app;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD (see the README)}
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD (see the README)}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD (see the README)}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d order_management"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: src/OrderManagement.Api/Dockerfile
+    environment:
+      <<: *database
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The runtime image has no curl; bash can open a TCP connection by itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  worker:
+    build:
+      context: .
+      dockerfile: src/OrderManagement.Worker/Dockerfile
+    environment:
+      <<: *database
+      DOTNET_ENVIRONMENT: Development
+    depends_on:
+      # Only the API applies migrations; the worker starts once the API reports the database ready.
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

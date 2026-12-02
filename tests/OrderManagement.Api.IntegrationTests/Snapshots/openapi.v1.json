@@ -1,0 +1,689 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Order Management API",
+    "description": "Create, retrieve, list and cancel orders. Every endpoint needs a Bearer token; in Development, get one from POST /api/dev/token and paste it in Authorize. Errors use RFC 9457 problem details with a stable \u0027code\u0027 extension.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://localhost/"
+    }
+  ],
+  "paths": {
+    "/api/orders": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Create an order",
+        "description": "Places an order with one or more products. Prices and totals are calculated by the server from the catalog, and stock is checked before the order is created. The Idempotency-Key header is required: repeating a request with the same key and body returns the original order (with Idempotent-Replayed: true) instead of creating another.",
+        "operationId": "CreateOrder",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Unique value per order (a UUID is recommended). Repeating it with the same body returns the original order.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "List customer orders with pagination",
+        "description": "Lists a customer\u0027s orders, newest first. page starts at 1; pageSize defaults to 20 and is at most 100.",
+        "operationId": "ListOrders",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfOrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{id}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Retrieve an order",
+        "description": "Returns the order with the given number (for example ORD-10001). Another customer\u0027s order is reported as not found.",
+        "operationId": "GetOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Cancel an order",
+        "description": "Cancels a Pending or Confirmed order. Shipped and Delivered orders can no longer be cancelled (409). Cancelling an order that is already cancelled succeeds and returns it unchanged.",
+        "operationId": "CancelOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "List the product catalog",
+        "description": "Products with their current price and stock. Not one of the brief\u0027s endpoints; added to make the API explorable.",
+        "operationId": "ListProducts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dev/token": {
+      "post": {
+        "tags": [
+          "Development"
+        ],
+        "summary": "Issue a test access token (Development only)",
+        "description": "Returns a JWT for a customer, or for an administrator when role is \u0027admin\u0027. Use it with the Authorize button.",
+        "operationId": "IssueDevToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateOrderItemRequest": {
+        "required": [
+          "productId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Product code, such as \u0060PROD-001\u0060."
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Units, from 1 to 1000.",
+            "format": "int32"
+          }
+        }
+      },
+      "CreateOrderRequest": {
+        "required": [
+          "customerId",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Customer placing the order, such as \u0060CUST-1001\u0060. Must match the token\u0027s customer."
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateOrderItemRequest"
+            },
+            "description": "One or more products, each at most once."
+          }
+        },
+        "description": "Create-order body, exactly as in the brief. There is no price field: the server prices the order."
+      },
+      "DevTokenRequest": {
+        "required": [
+          "customerId",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Customer the token acts as, such as \u0060CUST-1001\u0060. Ignored for admin tokens."
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0060customer\u0060 (default) or \u0060admin\u0060."
+          }
+        }
+      },
+      "DevTokenResponse": {
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn"
+        ],
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "The JWT, to send as \u0060Authorization: Bearer \u0026lt;token\u0026gt;\u0060."
+          },
+          "tokenType": {
+            "type": "string",
+            "description": "Always \u0060Bearer\u0060."
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Lifetime in seconds.",
+            "format": "int32"
+          }
+        }
+      },
+      "OrderItemResponse": {
+        "required": [
+          "productId",
+          "quantity",
+          "unitPrice",
+          "subtotal"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "Product code, such as \u0060PROD-001\u0060."
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Units ordered.",
+            "format": "int32"
+          },
+          "unitPrice": {
+            "type": "number",
+            "description": "Catalog price when the order was placed.",
+            "format": "double"
+          },
+          "subtotal": {
+            "type": "number",
+            "description": "UnitPrice times Quantity.",
+            "format": "double"
+          }
+        },
+        "description": "A line of an order."
+      },
+      "OrderResponse": {
+        "required": [
+          "id",
+          "customerId",
+          "status",
+          "totalAmount",
+          "createdAt",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Public order number, such as \u0060ORD-10001\u0060."
+          },
+          "customerId": {
+            "type": "string",
+            "description": "Owner of the order, such as \u0060CUST-1001\u0060."
+          },
+          "status": {
+            "description": "Current lifecycle status.",
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "totalAmount": {
+            "type": "number",
+            "description": "Sum of the item subtotals, calculated by the server.",
+            "format": "double"
+          },
+          "createdAt": {
+            "description": "When the order was placed (UTC).",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemResponse"
+            },
+            "description": "The ordered products with the prices charged."
+          }
+        },
+        "description": "An order as the API returns it. Field names and shapes follow the contract example exactly."
+      },
+      "OrderStatus": {
+        "enum": [
+          "Pending",
+          "Confirmed",
+          "Shipped",
+          "Delivered",
+          "Cancelled"
+        ],
+        "description": "Lifecycle of an order. The values are persisted as text, so renaming one is a migration."
+      },
+      "PagedResponseOfOrderResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderResponse"
+            },
+            "description": "The results on this page."
+          },
+          "page": {
+            "type": "integer",
+            "description": "1-based page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Maximum results per page.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Results across all pages.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Number of pages for int PagedResponse\u0026lt;T\u0026gt;.TotalCount at this int PagedResponse\u0026lt;T\u0026gt;.PageSize.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of results."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProductResponse": {
+        "required": [
+          "id",
+          "name",
+          "unitPrice",
+          "stockQuantity",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Product code, such as \u0060PROD-001\u0060."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "unitPrice": {
+            "type": "number",
+            "description": "Current price.",
+            "format": "double"
+          },
+          "stockQuantity": {
+            "type": "integer",
+            "description": "Units available.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Inactive products cannot be ordered."
+          }
+        },
+        "description": "A catalog product, as listed for building orders."
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "JWT with a customer_id claim (customers) or the admin role.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "Bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Orders"
+    },
+    {
+      "name": "Products"
+    },
+    {
+      "name": "Development"
+    }
+  ]
+}

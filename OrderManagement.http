@@ -1,0 +1,91 @@
+# Order Management API — the full flow.
+# Works in Visual Studio, Rider and the VS Code REST Client. Start the stack first (docker compose up --build).
+
+@baseUrl = http://localhost:8080
+
+### 1. A customer token (Development only)
+# @name customer
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "customerId": "CUST-1001" }
+
+### 2. The catalog
+GET {{baseUrl}}/api/products
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+
+### 3. Create the order from the brief (a new Idempotency-Key each time)
+# @name created
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "customerId": "CUST-1001",
+  "items": [
+    { "productId": "PROD-001", "quantity": 2 },
+    { "productId": "PROD-002", "quantity": 1 }
+  ]
+}
+
+### 4. Retrieve it (Pending at first; Confirmed once the worker has processed it)
+GET {{baseUrl}}/api/orders/{{created.response.body.$.id}}
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+
+### 5. List the customer's orders
+GET {{baseUrl}}/api/orders?customerId=CUST-1001&page=1&pageSize=20
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+
+### 6. Cancel it (repeat: still 200, unchanged)
+POST {{baseUrl}}/api/orders/{{created.response.body.$.id}}/cancel
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+
+### 7. Idempotency: send this twice; the second answer has Idempotent-Replayed: true and the same id
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+Content-Type: application/json
+Idempotency-Key: 6f1e2d3c-0000-4000-8000-000000000001
+
+{ "customerId": "CUST-1001", "items": [ { "productId": "PROD-003", "quantity": 1 } ] }
+
+### 8. Out of stock -> 409 stock.insufficient
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{ "customerId": "CUST-1001", "items": [ { "productId": "PROD-004", "quantity": 1 } ] }
+
+### 9. Validation -> 400 with errors per field
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{ "customerId": "CUST-1001", "items": [] }
+
+### 10. Another customer's order -> 404 (it does not reveal that the order exists)
+# @name other
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "customerId": "CUST-2002" }
+
+###
+GET {{baseUrl}}/api/orders/{{created.response.body.$.id}}
+Authorization: Bearer {{other.response.body.$.accessToken}}
+
+### 11. An administrator can read any order
+# @name admin
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "role": "admin" }
+
+###
+GET {{baseUrl}}/api/orders/{{created.response.body.$.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### Health
+GET {{baseUrl}}/health/ready
