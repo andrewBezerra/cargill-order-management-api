@@ -6,7 +6,7 @@
 //
 //   dotnet run tools/db/create-dev-database.cs -- [host] [--rotate]
 //
-// host overrides the Host of the administrator connection string (for the shared dev server: 192.168.0.115).
+// host overrides the Host of the administrator connection string (for the shared dev server: 192.168.68.53).
 //
 // The administrator connection string is read from the PostgresDev environment variable (process, user or
 // machine scope). No credential is printed or passed on a command line.
